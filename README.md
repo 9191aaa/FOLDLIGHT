@@ -39,7 +39,12 @@
 
 ## 下载与试玩
 
-[Releases](https://github.com/9191aaa/FOLDLIGHT/releases) 里目前只有 2026 年 8 月的旧版 v2.0（经典战役·十二航，Windows EXE），玩法和当前版本差别很大。3.19.1 的 Windows EXE、Android APK 和网页版需要从源码导出，步骤见下方「运行与构建」。
+到 [最新 Release](https://github.com/9191aaa/FOLDLIGHT/releases/latest) 下载 3.19.1：
+
+- **Windows**：`FOLDLIGHT_3.19.1_Windows_x64.exe`，单文件，双击运行。
+- **网页版**：`FOLDLIGHT_3.19.1_Web.zip`，解压后用本地 HTTP 服务器打开 `index.html`。
+
+Android APK 暂未提供，可以按下方「运行与构建」自行签名导出。旧版 [v2.0 经典战役·十二航](https://github.com/9191aaa/FOLDLIGHT/releases/tag/v2.0) 仍保留在 Releases 里。
 
 ## 操作
 
