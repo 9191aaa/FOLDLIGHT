@@ -12,6 +12,16 @@ const FOLD := Color("77d5c6")
 const GOLD := Color("d7af70")
 const DANGER := Color("e08072")
 const WEB_FONT: FontFile = preload("res://assets/fonts/FoldlightSansSC.woff2")
+const SERIF_FONT: FontFile = preload("res://assets/fonts/FoldlightSerifSC.woff2")
+## Paper slips: overlays and mission tags use paper as the surface, ink as text.
+const PAPER_FOLD := Color("c9c5ae")
+const INK_SOFT := Color("3b4b50")
+const INK_TEXT := Color("23343b")
+## Readable text on dark sea (4.5:1 or better on INK); MUTED stays for decoration.
+const MIST := Color("c9d3d1")
+const FOLD_ON_PAPER := Color("1d6f64")
+
+static var _heading_font: FontVariation
 
 
 static func build() -> Theme:
@@ -67,6 +77,43 @@ static func body_font() -> Font:
 	var body := SystemFont.new()
 	body.font_names = PackedStringArray(["Segoe UI", "Microsoft YaHei UI", "Noto Sans CJK SC"])
 	return body
+
+
+## Serif face for headings and numbers. Glyphs outside the bundled subset fall
+## back to the body face, so any heading text still renders.
+static func heading_font() -> Font:
+	if _heading_font == null:
+		_heading_font = FontVariation.new()
+		_heading_font.base_font = SERIF_FONT
+		_heading_font.fallbacks = [body_font()]
+	return _heading_font
+
+
+## A paper slip: light paper surface with the top-right corner folded off.
+static func paper_slip_style(cut: float = 16.0, margin: float = 16.0) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = PAPER
+	box.corner_radius_top_right = int(cut)
+	box.corner_detail = 1
+	box.content_margin_left = margin
+	box.content_margin_right = margin
+	box.content_margin_top = margin * 0.75
+	box.content_margin_bottom = margin * 0.75
+	box.shadow_color = Color(INK, 0.45)
+	box.shadow_size = 10
+	box.shadow_offset = Vector2(0, 6)
+	return box
+
+
+## Small dark chip behind HUD icons: no border box, just a quiet ink tile.
+static func hud_chip_style(radius: int = 8, accent: Color = Color.TRANSPARENT) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(INK, 0.80)
+	box.set_corner_radius_all(radius)
+	if accent.a > 0.0:
+		box.border_color = accent
+		box.set_border_width_all(1)
+	return box
 
 
 static func display_font() -> Font:

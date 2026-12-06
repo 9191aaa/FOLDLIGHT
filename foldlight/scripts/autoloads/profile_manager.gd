@@ -128,6 +128,15 @@ var profile: Dictionary = {
 var persistence_enabled: bool = true
 var future_profile_read_only: bool = false
 
+## Most interface text is written directly in Chinese; only a few labels go
+## through translations/rogue_ui.csv. Following the OS locale would mix English
+## into those labels on non-Chinese systems, so the game always runs in zh_CN.
+const GAME_LOCALE := "zh_CN"
+
+
+func _init() -> void:
+	TranslationServer.set_locale(GAME_LOCALE)
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS

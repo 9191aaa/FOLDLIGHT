@@ -72,15 +72,43 @@ func _draw() -> void:
 
 
 func _draw_desktop(accent: Color, active: bool, charge: int, required: int, remaining: float, _ratio: float) -> void:
-	var column := size.x / 3.0
-	for index in mini(6, _inventory.size()):
+	# Six ink tiles in one row, packed toward the Fold dial. Level reads as
+	# filled diamonds under each tile; names live in the pause sheet.
+	var tile := 58.0
+	var gap := 9.0
+	var count := mini(6, _inventory.size())
+	var row_width := 6.0 * tile + 5.0 * gap
+	var start_x := size.x - row_width
+	var chip := StyleBoxFlat.new()
+	chip.bg_color = Color(Palette.INK, 0.84)
+	chip.set_corner_radius_all(10)
+	for index in 6:
+		var rect := Rect2(start_x + float(index) * (tile + gap), 0.0, tile, tile)
+		if index >= count:
+			var empty := chip.duplicate() as StyleBoxFlat
+			empty.bg_color = Color(Palette.INK, 0.42)
+			draw_style_box(empty, rect)
+			continue
 		var entry := _inventory[index]
-		var center := Vector2(column * (index % 3) + 14.0, 17.0 + 31.0 * floori(float(index) / 3.0))
 		var color := Palette.comfort_accent(Color(entry.get("accent", Palette.FOLD)))
-		_draw_symbol(StringName(entry.get("id", &"")), center, 10.0, color)
-		draw_string(_font, center + Vector2(20, 7), "%s L%d" % [entry.get("title", ""), int(entry.get("level", 1))], HORIZONTAL_ALIGNMENT_LEFT, column - 40.0, 19, Palette.PAPER)
-	var text := "共鸣 %.1fs · 伤害 / 攻速 +20%%" % remaining if active else "返光共鸣 %d / %d" % [charge, required]
-	draw_string(_font, Vector2(0, size.y - 11), text, HORIZONTAL_ALIGNMENT_LEFT, size.x, 16, accent)
+		var level := int(entry.get("level", 1))
+		var maximum := maxi(1, int(entry.get("max_level", 5)))
+		var framed := chip.duplicate() as StyleBoxFlat
+		framed.border_color = Color(color, 0.85 if level >= maximum else 0.38)
+		framed.set_border_width_all(2 if level >= maximum else 1)
+		draw_style_box(framed, rect)
+		_draw_symbol(StringName(entry.get("id", &"")), rect.get_center(), 15.0, color)
+		var pip_pitch := 9.0
+		var pips_x := rect.get_center().x - pip_pitch * float(maximum - 1) * 0.5
+		for pip in maximum:
+			var center := Vector2(pips_x + pip_pitch * float(pip), tile + 9.0)
+			var diamond := PackedVector2Array([center + Vector2(0, -3.5), center + Vector2(3.5, 0), center + Vector2(0, 3.5), center + Vector2(-3.5, 0)])
+			draw_colored_polygon(diamond, color if pip < level else Color(Palette.PAPER, 0.18))
+	var text := "共鸣 %.1f 秒 · 伤害与攻速 +20%%" % remaining if active else "返光共鸣 %d / %d" % [charge, required]
+	var text_width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var baseline := Vector2(size.x - text_width, tile + 38.0)
+	draw_string_outline(_font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(Palette.INK, 0.9))
+	draw_string(_font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, accent if active else Palette.MIST)
 
 
 func _draw_mobile(accent: Color, active: bool, charge: int, required: int, remaining: float, ratio: float) -> void:

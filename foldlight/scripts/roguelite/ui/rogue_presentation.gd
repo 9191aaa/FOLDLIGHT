@@ -44,6 +44,12 @@ const ACTIVE_BADGE := preload("res://scripts/roguelite/ui/active_skill_badge.gd"
 const EXPERIENCE_STRIP := preload("res://scripts/roguelite/ui/kill_experience_strip.gd")
 const ENDLESS_BOSS_STATUS := preload("res://scripts/roguelite/ui/endless_boss_status.gd")
 const REWARD_FEEDBACK := preload("res://scripts/roguelite/ui/reward_feedback_text.gd")
+const FOLD_DIAL := preload("res://scripts/roguelite/ui/fold_dial.gd")
+const HUD_ACTION_CHIP := preload("res://scripts/roguelite/ui/hud_action_chip.gd")
+const LIFE_PIPS := preload("res://scripts/roguelite/ui/life_pips.gd")
+const DOCK_SIDE_WIDTH := 470.0
+## Key hints show at the start of a run, then fade; the pause sheet keeps them.
+const HELP_VISIBLE_SECONDS := 10.0
 
 var _touch_layout: bool = false
 var _mobile_layout := MOBILE_LAYOUT.new()
@@ -99,6 +105,14 @@ var _hud_objective: Label
 var _hud_objective_detail: Label
 var _hud_objective_bar: ProgressBar
 var _hud_help: Label
+var _fold_dial: Control
+var _fold_caption: Label
+var _dash_chip: Control
+var _active_chip: Control
+var _life_pips: Control
+var _status_line: Label
+var _help_remaining: float = 0.0
+var _help_pending: bool = true
 var _input_device: StringName = &"keyboard"
 var _hud_context: Dictionary = {}
 var _endless_boss_status: Control
@@ -296,6 +310,9 @@ func _process(delta: float) -> void:
 		if _collection_neutral >= 0.12:
 			_collection_return_blocked = false
 			_on_reward_input_state_changed()
+	if _help_remaining > 0.0 and screen_kind == &"hud":
+		_help_remaining = maxf(0.0, _help_remaining - delta)
+		_hud_help.modulate.a = clampf(_help_remaining / 1.5, 0.0, 1.0)
 	if _mechanic_remaining > 0.0:
 		_mechanic_remaining = maxf(0.0, _mechanic_remaining - delta)
 		if _mechanic_remaining <= 0.0:
@@ -389,6 +406,7 @@ func _handle_menu_input(event: InputEvent) -> void:
 
 
 func show_title(profile_snapshot: Dictionary) -> void:
+	_help_pending = true
 	_show_only(&"title")
 	visual_canvas.configure(&"title", FOLD)
 	_title_screen.present(profile_snapshot)
@@ -397,6 +415,10 @@ func show_title(profile_snapshot: Dictionary) -> void:
 
 func show_hud() -> void:
 	_show_only(&"hud")
+	if _help_pending:
+		_help_pending = false
+		_help_remaining = HELP_VISIBLE_SECONDS
+		_hud_help.modulate.a = 1.0
 	visual_canvas.configure(&"hud", FOLD)
 	_set_focus_group([])
 
@@ -433,17 +455,21 @@ func update_hud(player: FoldlightPlayer, snapshot: Dictionary, room_node: Dictio
 	var health_accent := FoldlightRogueUITheme.DANGER if player.health <= ceili(float(player.max_health) * 0.34) else GOLD
 	_hud_health.add_theme_color_override("font_color", health_accent)
 	_hud_health_bar.add_theme_stylebox_override("fill", FoldlightRogueUITheme.bar_style(health_accent))
+	_life_pips.configure(player.health, player.max_health)
 	var cooldown := player.get_fold_cooldown_remaining()
 	var fold_ready := cooldown <= 0.01
 	_hud_fold.text = "折域  ·  收纳 %d / %d" % [player.captured, player.get_capture_capacity()] if fold_ready else "折域回折  %.1fs  ·  %d / %d" % [cooldown, player.captured, player.get_capture_capacity()]
 	_hud_focus_bar.value = player.focus * 100.0
 	_hud_charge_bar.value = player.get_charge_ratio() * 100.0 if player.folding else 0.0
 	_hud_charge_row.visible = player.folding
+	_fold_dial.configure(player.captured, player.get_capture_capacity(), cooldown, player.focus, player.folding, player.get_charge_ratio() if player.folding else 0.0)
+	_fold_caption.text = "收纳中 · 松开返光" if player.folding else "折翼"
 	var dash_ratio := player.get_dash_cooldown_ratio()
 	var dash_ready := player.dash_component.is_ready()
 	_hud_dash.text = "就绪" if dash_ready else "回充  %.1fs" % player.dash_component.cooldown_remaining
 	_hud_dash_bar.value = 100.0 if dash_ready else (1.0 - dash_ratio) * 100.0
-	_hud_dash.add_theme_color_override("font_color", FOLD if dash_ready else MUTED)
+	_hud_dash.add_theme_color_override("font_color", PAPER if dash_ready else SHARED_THEME.MIST)
+	_dash_chip.configure_state(0.0 if dash_ready else dash_ratio, dash_ready)
 	_hud_inventory = player.weapon_mount.get_inventory_snapshot()
 	_hud_resonance = player.weapon_mount.get_resonance_snapshot()
 	_hud_weapon.text = "自动武器 · %d 把同行" % _hud_inventory.size()
@@ -456,10 +482,13 @@ func update_hud(player: FoldlightPlayer, snapshot: Dictionary, room_node: Dictio
 	if player.active_item_slot.definition != null:
 		active_title = player.active_item_slot.definition.title
 		_hud_active_badge.configure(player.active_item_slot.definition.content_id, player.active_item_slot.definition.accent)
+		_active_chip.configure_skill(player.active_item_slot.definition.content_id, player.active_item_slot.definition.accent)
 	else:
 		_hud_active_badge.configure(&"", MUTED)
+		_active_chip.configure_skill(&"", MUTED)
 	var active_ratio := player.get_active_item_cooldown_ratio()
 	var active_ready := active_ratio <= 0.01 and player.active_item_slot.definition != null
+	_active_chip.configure_state(0.0 if active_ready else active_ratio, active_ready)
 	if player.active_item_slot.definition == null:
 		_hud_active.text = "尚未获得"
 		_hud_active_bar.value = 0.0
@@ -473,12 +502,18 @@ func update_hud(player: FoldlightPlayer, snapshot: Dictionary, room_node: Dictio
 		_hud_active_bar.value = (1.0 - active_ratio) * 100.0
 		_hud_active.add_theme_color_override("font_color", MUTED)
 	_hud_status.text = wave_text
+	# Desktop shows the status on one line; the mobile HUD keeps reading the
+	# original multi-line text from _hud_status.
+	_status_line.text = wave_text.replace("\n", "  ·  ")
+	_status_line.visible = not wave_text.is_empty()
+	# The endless minimap already titles the map, so the corner drops it there.
+	_hud_region.visible = not bool(context.get("endless_navigation", false))
 	if dash_ready and not _last_dash_ready:
-		_pulse_ready(_hud_dash)
+		_pulse_ready(_dash_chip)
 	if active_ready and not _last_active_ready:
-		_pulse_ready(_hud_active)
+		_pulse_ready(_active_chip)
 	if fold_ready and not _last_fold_ready:
-		_pulse_ready(_hud_fold)
+		_pulse_ready(_fold_dial)
 	_last_dash_ready = dash_ready
 	_last_active_ready = active_ready
 	_last_fold_ready = fold_ready
@@ -947,180 +982,176 @@ func _on_title_action(action: StringName) -> void:
 func _build_hud() -> void:
 	var screen := _new_screen(&"hud")
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var margin := _full_margin(screen, 42, 30, 42, 28)
-	_desktop_hud = margin
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var layout := VBoxContainer.new()
-	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(layout)
+	# Desktop combat HUD: no boxes. Status sits in the corners over soft edge
+	# scrims and the middle of the screen stays clear for bullets. Every field
+	# the mobile HUD mirrors keeps its data; only its desktop display moved.
+	var desktop := Control.new()
+	desktop.name = "DesktopHUD"
+	desktop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	desktop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.add_child(desktop)
+	_desktop_hud = desktop
+	desktop.add_child(_hud_scrim(true))
+	desktop.add_child(_hud_scrim(false))
+	# Values still tracked for the mobile HUD and adapters, but not drawn here.
+	var mirrored := Control.new()
+	mirrored.name = "MirroredValues"
+	mirrored.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mirrored.hide()
+	desktop.add_child(mirrored)
 
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_theme_constant_override("separation", 14)
-	layout.add_child(top)
-	var voyage_panel := PanelContainer.new()
-	voyage_panel.name = "VoyagePanel"
-	voyage_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	voyage_panel.custom_minimum_size = Vector2(340, 94)
-	voyage_panel.add_theme_stylebox_override("panel", _hud_surface_style(Color(FOLD.r, FOLD.g, FOLD.b, 0.48)))
-	top.add_child(voyage_panel)
-	var voyage_stack := VBoxContainer.new()
-	voyage_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	voyage_stack.add_theme_constant_override("separation", 7)
-	voyage_panel.add_child(voyage_stack)
-	_hud_region = _label("", 21, PAPER)
-	voyage_stack.add_child(_hud_region)
-	_hud_room = _label("", 18, MUTED)
-	voyage_stack.add_child(_hud_room)
-
-	var health_panel := PanelContainer.new()
+	var corner := HBoxContainer.new()
+	corner.name = "StatusCorner"
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner.position = Vector2(56, 34)
+	corner.add_theme_constant_override("separation", 16)
+	desktop.add_child(corner)
+	_hud_experience = EXPERIENCE_STRIP.new()
+	_hud_experience.name = "KillExperience"
+	_hud_experience.custom_minimum_size = Vector2(88, 88)
+	_hud_experience.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_hud_experience.hide()
+	corner.add_child(_hud_experience)
+	var corner_text := VBoxContainer.new()
+	corner_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner_text.add_theme_constant_override("separation", 4)
+	corner.add_child(corner_text)
+	var health_panel := HBoxContainer.new()
 	health_panel.name = "HealthCard"
 	health_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	health_panel.custom_minimum_size = Vector2(284, 94)
-	health_panel.add_theme_stylebox_override("panel", _hud_surface_style(Color(GOLD.r, GOLD.g, GOLD.b, 0.68)))
-	top.add_child(health_panel)
-	var health_stack := VBoxContainer.new()
-	health_stack.add_theme_constant_override("separation", 7)
-	health_panel.add_child(health_stack)
-	_hud_health = _label("灯芯  4 / 4", 23, GOLD)
-	health_stack.add_child(_hud_health)
+	health_panel.add_theme_constant_override("separation", 14)
+	corner_text.add_child(health_panel)
+	_life_pips = LIFE_PIPS.new()
+	_life_pips.name = "LifePips"
+	health_panel.add_child(_life_pips)
+	_hud_health = _hud_text("灯芯  4 / 4", 22, GOLD, true)
+	health_panel.add_child(_hud_health)
 	_hud_health_bar = _hud_progress_bar("HealthBar", GOLD)
-	_hud_health_bar.custom_minimum_size.y = 8
-	health_stack.add_child(_hud_health_bar)
+	mirrored.add_child(_hud_health_bar)
+	_hud_room = _hud_text("", 20, SHARED_THEME.MIST)
+	corner_text.add_child(_hud_room)
+	_hud_status = _label("", 18, SHARED_THEME.MIST)
+	mirrored.add_child(_hud_status)
+	_status_line = _hud_text("", 18, SHARED_THEME.MIST)
+	corner_text.add_child(_status_line)
+	_hud_region = _hud_text("", 17, MUTED)
+	corner_text.add_child(_hud_region)
 
 	var boss_stack := VBoxContainer.new()
-	boss_stack.custom_minimum_size = Vector2(520, 74)
-	boss_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(boss_stack)
-	_boss_label = _label("", 20, GOLD)
+	boss_stack.name = "CenterStack"
+	boss_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_stack.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	boss_stack.offset_left = -300.0
+	boss_stack.offset_right = 300.0
+	boss_stack.offset_top = 28.0
+	boss_stack.add_theme_constant_override("separation", 6)
+	desktop.add_child(boss_stack)
+	_boss_label = _hud_text("", 20, PAPER)
 	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_boss_bar = ProgressBar.new()
-	_boss_bar.custom_minimum_size = Vector2(520, 16)
-	_boss_bar.step = 0.0
-	_boss_bar.show_percentage = false
+	_boss_bar = _hud_progress_bar("BossHealth", FoldlightRogueUITheme.DANGER)
+	_boss_bar.custom_minimum_size = Vector2(600, 6)
 	boss_stack.add_child(_boss_label)
 	boss_stack.add_child(_boss_bar)
 	_boss_label.hide()
 	_boss_bar.hide()
-	_hud_objective = _label("", 20, GOLD)
-	_hud_objective_detail = _label("", 16, MUTED)
+	_hud_objective = _hud_text("", 22, PAPER, true)
+	_hud_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hud_objective_detail = _hud_text("", 18, SHARED_THEME.MIST)
+	_hud_objective_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hud_objective_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hud_objective_detail.custom_minimum_size.x = 450
-	_hud_objective_bar = _hud_progress_bar("ObjectiveProgress", GOLD)
+	_hud_objective_bar = _hud_progress_bar("ObjectiveProgress", FOLD)
+	_hud_objective_bar.custom_minimum_size.y = 5
 	boss_stack.add_child(_hud_objective)
 	boss_stack.add_child(_hud_objective_detail)
 	boss_stack.add_child(_hud_objective_bar)
 	_hud_objective.hide()
 	_hud_objective_detail.hide()
 	_hud_objective_bar.hide()
-	_hud_experience = EXPERIENCE_STRIP.new()
-	_hud_experience.name = "KillExperience"
-	_hud_experience.custom_minimum_size = Vector2(520, 74)
-	_hud_experience.hide()
-	boss_stack.add_child(_hud_experience)
 
-	_hud_status = _label("", 20, FOLD)
-	_hud_status.custom_minimum_size.x = 250
-	_hud_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	top.add_child(_hud_status)
-
+	var dock_margin := _full_margin(desktop, 40, 0, 40, 22)
+	dock_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var layout := VBoxContainer.new()
+	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_theme_constant_override("separation", 8)
+	dock_margin.add_child(layout)
 	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(spacer)
-
 	var bottom_center := CenterContainer.new()
 	bottom_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layout.add_child(bottom_center)
 	var action_band := HBoxContainer.new()
+	action_band.name = "ActionDock"
 	action_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	action_band.add_theme_constant_override("separation", 14)
+	action_band.alignment = BoxContainer.ALIGNMENT_CENTER
+	action_band.add_theme_constant_override("separation", 30)
 	bottom_center.add_child(action_band)
 
-	var fold_core := PanelContainer.new()
-	fold_core.name = "FoldCorePanel"
-	fold_core.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fold_core.custom_minimum_size = Vector2(420, 106)
-	var core_style := _hud_surface_style(Color(FOLD, 0.65))
-	core_style.border_width_left = 3
-	core_style.content_margin_left = 0.0
-	core_style.content_margin_right = 0.0
-	core_style.content_margin_top = 0.0
-	core_style.content_margin_bottom = 0.0
-	fold_core.add_theme_stylebox_override("panel", core_style)
-	action_band.add_child(fold_core)
-	var core_margin := MarginContainer.new()
-	core_margin.add_theme_constant_override("margin_left", 20)
-	core_margin.add_theme_constant_override("margin_top", 9)
-	core_margin.add_theme_constant_override("margin_right", 20)
-	core_margin.add_theme_constant_override("margin_bottom", 9)
-	fold_core.add_child(core_margin)
-	var fold_stack := VBoxContainer.new()
-	fold_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fold_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fold_stack.add_theme_constant_override("separation", 3)
-	core_margin.add_child(fold_stack)
-	fold_stack.add_child(_label("折翼    SPACE / E / A", 15, MUTED))
-	_hud_fold = _label("", 21, PAPER)
-	fold_stack.add_child(_hud_fold)
-	var focus_row := HBoxContainer.new()
-	focus_row.add_theme_constant_override("separation", 10)
-	var focus_label := _label("折息", 16, MUTED)
-	focus_label.custom_minimum_size.x = 54
-	focus_row.add_child(focus_label)
-	_hud_focus_bar = _hud_progress_bar("FoldFocusBar", FOLD)
-	focus_row.add_child(_hud_focus_bar)
-	fold_stack.add_child(focus_row)
-	_hud_charge_row = HBoxContainer.new()
-	_hud_charge_row.add_theme_constant_override("separation", 10)
-	var charge_label := _label("蓄力", 16, GOLD)
-	charge_label.custom_minimum_size.x = 54
-	_hud_charge_row.add_child(charge_label)
-	_hud_charge_bar = _hud_progress_bar("FoldChargeBar", GOLD)
-	_hud_charge_row.add_child(_hud_charge_bar)
-	fold_stack.add_child(_hud_charge_row)
-	_hud_charge_row.hide()
-
-	var dash_card := _hud_action_card("冲刺", "SHIFT / B", FOLD, 230.0)
-	action_band.add_child(dash_card["panel"])
-	_hud_dash = dash_card["state"] as Label
-	_hud_dash_bar = dash_card["bar"] as ProgressBar
-
-	var active_card := _hud_action_card("主动技能", "Q / X", GOLD, 280.0)
-	action_band.add_child(active_card["panel"])
-	_hud_active = active_card["state"] as Label
-	_hud_active_bar = active_card["bar"] as ProgressBar
-	var active_stack := _hud_active.get_parent()
-	var state_index := _hud_active.get_index()
-	active_stack.remove_child(_hud_active)
-	var active_row := HBoxContainer.new()
-	active_row.add_theme_constant_override("separation", 8)
-	active_stack.add_child(active_row)
-	active_stack.move_child(active_row, state_index)
-	_hud_active_badge = ACTIVE_BADGE.new()
-	active_row.add_child(_hud_active_badge)
-	_hud_active.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	active_row.add_child(_hud_active)
-
-	var weapon_panel := PanelContainer.new()
+	# Left and right groups share one width so the Fold dial sits at centre.
+	var weapon_panel := VBoxContainer.new()
 	weapon_panel.name = "WeaponArsenalCard"
 	weapon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	weapon_panel.custom_minimum_size.x = 550
-	weapon_panel.add_theme_stylebox_override("panel", _hud_surface_style(Color(FOLD, 0.62)))
+	weapon_panel.custom_minimum_size.x = DOCK_SIDE_WIDTH
+	weapon_panel.alignment = BoxContainer.ALIGNMENT_END
+	weapon_panel.add_theme_constant_override("separation", 6)
 	action_band.add_child(weapon_panel)
-	var weapon_stack := VBoxContainer.new()
-	weapon_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	weapon_stack.add_theme_constant_override("separation", 3)
-	weapon_panel.add_child(weapon_stack)
-	_hud_weapon = _label("自动武器", 16, MUTED)
-	weapon_stack.add_child(_hud_weapon)
 	_hud_arsenal = WEAPON_ARSENAL.new()
 	_hud_arsenal.name = "WeaponArsenal"
-	_hud_arsenal.custom_minimum_size = Vector2(510, 90)
-	weapon_stack.add_child(_hud_arsenal)
+	_hud_arsenal.custom_minimum_size = Vector2(DOCK_SIDE_WIDTH, 104)
+	weapon_panel.add_child(_hud_arsenal)
 	_hud_weapon_bar = _hud_progress_bar("ResonanceProgress", FOLD)
-	_hud_weapon_bar.custom_minimum_size.y = 4
-	weapon_stack.add_child(_hud_weapon_bar)
-	_hud_help = _label("", 15, MUTED)
+	_hud_weapon_bar.custom_minimum_size = Vector2(394, 4)
+	_hud_weapon_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
+	weapon_panel.add_child(_hud_weapon_bar)
+	_hud_weapon = _label("自动武器", 16, MUTED)
+	mirrored.add_child(_hud_weapon)
+
+	var fold_core := VBoxContainer.new()
+	fold_core.name = "FoldCorePanel"
+	fold_core.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fold_core.alignment = BoxContainer.ALIGNMENT_END
+	fold_core.add_theme_constant_override("separation", 2)
+	action_band.add_child(fold_core)
+	_fold_dial = FOLD_DIAL.new()
+	_fold_dial.name = "FoldDial"
+	_fold_dial.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	fold_core.add_child(_fold_dial)
+	_fold_caption = _hud_text("折翼收纳", 18, PAPER)
+	_fold_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	fold_core.add_child(_fold_caption)
+	_hud_fold = _label("", 21, PAPER)
+	mirrored.add_child(_hud_fold)
+	_hud_focus_bar = _hud_progress_bar("FoldFocusBar", FOLD)
+	mirrored.add_child(_hud_focus_bar)
+	_hud_charge_row = HBoxContainer.new()
+	_hud_charge_bar = _hud_progress_bar("FoldChargeBar", GOLD)
+	_hud_charge_row.add_child(_hud_charge_bar)
+	mirrored.add_child(_hud_charge_row)
+	_hud_charge_row.hide()
+
+	var actions := HBoxContainer.new()
+	actions.name = "ActionChips"
+	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	actions.custom_minimum_size.x = DOCK_SIDE_WIDTH
+	actions.add_theme_constant_override("separation", 18)
+	action_band.add_child(actions)
+	var dash_card := _hud_action_column("冲刺Card", &"dash", "冲刺")
+	actions.add_child(dash_card["panel"])
+	_dash_chip = dash_card["chip"]
+	_hud_dash = dash_card["state"] as Label
+	_hud_dash_bar = _hud_progress_bar("冲刺Cooldown", FOLD)
+	mirrored.add_child(_hud_dash_bar)
+	var active_card := _hud_action_column("主动技能Card", &"active", "主动技能")
+	actions.add_child(active_card["panel"])
+	_active_chip = active_card["chip"]
+	_hud_active = active_card["state"] as Label
+	_hud_active_bar = _hud_progress_bar("主动技能Cooldown", GOLD)
+	mirrored.add_child(_hud_active_bar)
+	_hud_active_badge = ACTIVE_BADGE.new()
+	mirrored.add_child(_hud_active_badge)
+
+	_hud_help = _hud_text("", 16, SHARED_THEME.MIST)
 	_hud_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hud_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(_hud_help)
@@ -1144,32 +1175,58 @@ func _build_hud() -> void:
 	screen.add_child(_quick_tutorial)
 
 
-func _hud_action_card(title: String, binding: String, accent: Color, width: float) -> Dictionary:
-	var panel := PanelContainer.new()
-	panel.name = "%sCard" % title
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.custom_minimum_size = Vector2(width, 106)
-	panel.add_theme_stylebox_override("panel", _hud_surface_style(Color(accent.r, accent.g, accent.b, 0.62)))
-	var stack := VBoxContainer.new()
-	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_theme_constant_override("separation", 6)
-	panel.add_child(stack)
-	var heading_row := HBoxContainer.new()
-	heading_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_child(heading_row)
-	var heading := _label(title, 16, MUTED)
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading_row.add_child(heading)
-	var key_label := _label(binding, 15, accent)
-	key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	heading_row.add_child(key_label)
-	var state := _label("", 20, accent)
+## Desktop HUD text: readable over the battlefield thanks to an ink outline.
+func _hud_text(text_value: String, font_size: int, color: Color, heading: bool = false) -> Label:
+	var label := _label(text_value, font_size, color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_color_override("font_outline_color", Color(SHARED_THEME.INK, 0.9))
+	label.add_theme_constant_override("outline_size", 5)
+	if heading:
+		label.add_theme_font_override("font", SHARED_THEME.heading_font())
+	return label
+
+
+func _hud_scrim(top: bool) -> TextureRect:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(SHARED_THEME.INK, 0.62 if top else 0.0))
+	gradient.set_color(1, Color(SHARED_THEME.INK, 0.0 if top else 0.70))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_from = Vector2(0, 0)
+	texture.fill_to = Vector2(0, 1)
+	texture.width = 4
+	texture.height = 64
+	var scrim := TextureRect.new()
+	scrim.name = "TopScrim" if top else "BottomScrim"
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scrim.texture = texture
+	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+	if top:
+		scrim.offset_bottom = 180.0
+	else:
+		scrim.offset_top = -230.0
+	return scrim
+
+
+func _hud_action_column(node_name: String, kind: StringName, title: String) -> Dictionary:
+	var column := VBoxContainer.new()
+	column.name = node_name
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.alignment = BoxContainer.ALIGNMENT_END
+	column.add_theme_constant_override("separation", 4)
+	column.custom_minimum_size.x = 150 if kind == &"active" else 96
+	var chip := HUD_ACTION_CHIP.new()
+	chip.name = "%sChip" % title
+	chip.kind = kind
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(chip)
+	var state := _hud_text("", 17, PAPER)
+	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	state.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	stack.add_child(state)
-	var bar := _hud_progress_bar("%sCooldown" % title, accent)
-	bar.custom_minimum_size.y = 6
-	stack.add_child(bar)
-	return {"panel": panel, "state": state, "bar": bar}
+	column.add_child(state)
+	return {"panel": column, "chip": chip, "state": state}
 
 
 func _hud_progress_bar(node_name: String, accent: Color) -> ProgressBar:
@@ -1216,10 +1273,11 @@ func _build_reward() -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 22)
 	margin.add_child(stack)
-	_reward_eyebrow = _label("航行补给 · 本局生效", 20, FOLD)
+	_reward_eyebrow = _label("航行补给 · 本局生效", 20, GOLD)
 	_reward_eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(_reward_eyebrow)
-	_reward_title = _label("", 38, PAPER)
+	_reward_title = _label("", 42, PAPER)
+	_reward_title.add_theme_font_override("font", SHARED_THEME.heading_font())
 	_reward_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(_reward_title)
 	var choices := HBoxContainer.new()
@@ -1240,7 +1298,7 @@ func _build_reward() -> void:
 	var reward_footer := HBoxContainer.new()
 	reward_footer.add_theme_constant_override("separation", 24)
 	stack.add_child(reward_footer)
-	_reward_hint = _label("", 18, MUTED)
+	_reward_hint = _label("", 19, SHARED_THEME.MIST)
 	_reward_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_reward_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_reward_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

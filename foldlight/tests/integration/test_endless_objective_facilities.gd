@@ -142,7 +142,7 @@ func _check_mobile_task_layout() -> void:
 		if kind == &"capture_point":
 			_check(nav._task_instruction.text.contains("返4弹") and nav._task_instruction.text.contains("最多6秒"), "mobile beacon guidance explains returned-light ignition and its cap")
 	nav.set_touch_layout(false)
-	_check(nav._task_progress.visible and nav._task.size.y == 194.0, "desktop task layout keeps its original full progress row")
+	_check(nav._task_progress.visible and nav._task.size == nav.DESKTOP_TASK_RECT.size, "desktop task layout keeps its original full progress row")
 	nav.queue_free()
 	await process_frame
 
