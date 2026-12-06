@@ -6,7 +6,7 @@
 
 用 Godot 4.6 开发，支持 Windows、Android 和网页版，三端可以好友联机。当前版本 **3.19.1**。
 
-![无尽挑战：大地图、驻守任务与六武器阵列](screenshots/growth_316_desktop.png)
+![无尽挑战后期：镜渊复影、潮汐织母与蚀日双铃同场，六把武器满阶](screenshots/v3191_endless_bosses.png)
 
 ## 核心玩法
 
@@ -21,7 +21,7 @@
 - **首领攻势**：8 级起迎战首领，名册共七位，最多六只同场。镜渊复影会复制你出场时的整套武器、等级和技能，再按你本轮收纳的数量向你射出追踪弹。
 - **环境压力**：封区提前 12 秒预警，毒雾持续 60 秒，首领战伴随轰炸，长时间避战会引来围猎圈。所有危险都有预告，判定范围和画面一致。
 
-![无尽地图、任务指引与封区](screenshots/endless_navigation.png)
+![展开的无尽地图：首领位置、任务目标与封区](screenshots/v3191_endless_map.png)
 
 ## 三种模式
 
@@ -33,7 +33,9 @@
 
 三种模式共用同一套操作、战斗 HUD、三选一、暂停和结算界面。
 
-![迷航：大航图与航路手记](screenshots/route_fieldnotes.png)
+![主菜单](screenshots/v3191_title.png)
+
+![迷航：纸海航图与航路手记](screenshots/v3191_route_chart.png)
 
 ## 下载与试玩
 
