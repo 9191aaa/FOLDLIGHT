@@ -137,7 +137,8 @@ try {
         'test_weapon_arsenal_ui',
         'test_terrain_context_hint',
         'test_temporary_hazard_pause',
-        'test_combat_transient_cleanup'
+        'test_combat_transient_cleanup',
+        'test_game_locale_lock'
     )
     if ($SelectedTests.Count -gt 0) {
         foreach ($selected in $SelectedTests) {

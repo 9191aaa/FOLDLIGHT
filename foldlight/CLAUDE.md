@@ -1,6 +1,6 @@
 # FOLDLIGHT / 折光
 
-This is a self-contained Godot 4.6 narrative action game. The previous workspace project is unrelated; all game changes stay inside this directory.
+This is a self-contained Godot 4.6 2D bullet-hell roguelite: endless survival on very large maps, branching Voyage (迷航) runs, and a friend race mode. The old story campaign has been removed. The previous workspace project is unrelated; all game changes stay inside this directory.
 
 ## GodotPrompter
 
