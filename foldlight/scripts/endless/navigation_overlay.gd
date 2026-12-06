@@ -251,6 +251,12 @@ var _indicator_direction := Vector2.ZERO
 var _indicator_color := Palette.GOLD
 var _indicator_kind: StringName = &""
 var _bottom_reserved := Rect2()
+var _task_dark_style: StyleBoxFlat
+var _task_paper_style: StyleBoxFlat
+var _danger_pill: StyleBoxFlat
+## Desktop corner column: minimap above, mission slip beneath it.
+const DESKTOP_MAP_RECT := Rect2(1556, 30, 334, 214)
+const DESKTOP_TASK_RECT := Rect2(1556, 262, 334, 186)
 
 func _ready() -> void:
 	name = "EndlessNavigation"
@@ -262,11 +268,20 @@ func _ready() -> void:
 	add_child(_map)
 	_task = PanelContainer.new()
 	_task.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := Palette.panel_style()
-	style.bg_color = Color(Palette.INK, 0.88)
-	style.border_color = Color(Palette.GOLD, 0.35)
-	style.set_content_margin_all(0)
-	_task.add_theme_stylebox_override("panel", style)
+	_task_dark_style = Palette.panel_style()
+	_task_dark_style.bg_color = Color(Palette.INK, 0.88)
+	_task_dark_style.border_color = Color(Palette.GOLD, 0.35)
+	_task_dark_style.set_content_margin_all(0)
+	_task_paper_style = Palette.paper_slip_style(18.0, 0.0)
+	_task.add_theme_stylebox_override("panel", _task_dark_style)
+	_danger_pill = StyleBoxFlat.new()
+	_danger_pill.bg_color = Color(Palette.INK, 0.86)
+	_danger_pill.set_corner_radius_all(24)
+	_danger_pill.set_border_width_all(1)
+	_danger_pill.content_margin_left = 24.0
+	_danger_pill.content_margin_right = 24.0
+	_danger_pill.content_margin_top = 8.0
+	_danger_pill.content_margin_bottom = 9.0
 	add_child(_task)
 	var content := Control.new()
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -321,6 +336,7 @@ func set_objective_feedback(value: Dictionary) -> void:
 func set_bottom_reserved_rect(value: Rect2) -> void:
 	if _bottom_reserved == value: return
 	_bottom_reserved = value
+	if is_node_ready() and not _mobile: _place_danger()
 	if is_node_ready() and not _snapshot.is_empty():
 		if _expanded: _layout()
 		else:
@@ -388,32 +404,55 @@ func _layout() -> void:
 			_map.position.y = _safe_top + 270
 			_map.size.y = minf(380, maxf(160, _bottom_reserved.position.y - _map.position.y - 12))
 	else:
-		_map.position = Vector2(700, 240) if _expanded else Vector2(1510, 150)
-		_map.size = Vector2(1130, 600) if _expanded else Vector2(366, 245)
-		_task.position = Vector2(44, 150)
-		_task.size = Vector2(620, 194)
-		_danger.position = Vector2(680, 150)
-		_danger.size = Vector2(800, 76)
+		_map.position = Vector2(700, 240) if _expanded else DESKTOP_MAP_RECT.position
+		_map.size = Vector2(1130, 600) if _expanded else DESKTOP_MAP_RECT.size
+		_task.position = DESKTOP_TASK_RECT.position
+		_task.size = DESKTOP_TASK_RECT.size
 		if _expanded and _bottom_reserved.has_area() and _map.get_rect().intersects(_bottom_reserved):
 			_map.position.y = _bottom_reserved.end.y + 16
 			_map.size.y = maxf(160, 840 - _map.position.y)
-	_danger.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_danger.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _mobile else TextServer.AUTOWRAP_OFF
 	_danger.max_lines_visible = 2
+	_danger.add_theme_stylebox_override("normal", StyleBoxEmpty.new() if _mobile else _danger_pill)
+	# The desktop pill sizes itself to the text, so the text must not be trimmed.
+	_danger.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if _mobile else TextServer.OVERRUN_NO_TRIMMING
+	_task.add_theme_stylebox_override("panel", _task_dark_style if _mobile else _task_paper_style)
 	var width := _task.size.x
-	_task_title.position = Vector2(16, 6 if _mobile else 10)
-	_task_title.size = Vector2(width - (182 if _mobile else 166), 44)
-	_task_time.position = Vector2(width - 154, 6 if _mobile else 10)
-	_task_time.size = Vector2(138, 44)
-	_task_instruction.position = Vector2(16, 48 if _mobile else 58)
-	_task_instruction.size = Vector2(width - 32, 40 if _mobile else 62)
+	if _mobile:
+		_task_title.position = Vector2(16, 6)
+		_task_title.size = Vector2(width - 182, 44)
+		_task_time.position = Vector2(width - 154, 6)
+		_task_time.size = Vector2(138, 44)
+		_task_instruction.position = Vector2(16, 48)
+		_task_instruction.size = Vector2(width - 32, 40)
+		_task_progress.position = Vector2(16, 90)
+	else:
+		# Paper slip: ink title and timer, two lines of instruction, progress.
+		_task_title.position = Vector2(18, 12)
+		_task_title.size = Vector2(width - 128, 36)
+		_task_time.position = Vector2(width - 116, 12)
+		_task_time.size = Vector2(98, 36)
+		_task_instruction.position = Vector2(18, 54)
+		_task_instruction.size = Vector2(width - 36, 54)
+		_task_progress.position = Vector2(18, 114)
 	_task_instruction.max_lines_visible = 1 if _mobile else 2
-	_task_progress.position = Vector2(16, 90 if _mobile else 130)
-	_task_progress.size = Vector2(width - 32, 40)
+	_task_progress.size = Vector2(width - 36, 32)
 	_task_progress.visible = not _mobile
-	_task_bar.position = Vector2(16, _task.size.y - 16)
-	_task_bar.size = Vector2(width - 32, 7)
+	_task_bar.position = Vector2(18, _task.size.y - 20)
+	_task_bar.size = Vector2(width - 36, 6)
+	_task_bar.add_theme_stylebox_override("background", Palette.bar_style(Palette.SURFACE if _mobile else Color(Palette.INK, 0.14)))
+	_task_bar.add_theme_stylebox_override("fill", Palette.bar_style(Palette.GOLD if _mobile else Palette.FOLD_ON_PAPER))
 	for label in [_task_title, _task_time, _task_instruction, _task_progress, _danger, _indicator_text]:
-		label.add_theme_font_size_override("font_size", 32 if _mobile else (26 if label in [_task_title, _danger, _indicator_text] else 21))
+		label.add_theme_font_size_override("font_size", 32 if _mobile else (22 if label in [_task_title, _task_time] else (21 if label in [_danger, _indicator_text] else 18)))
+	for label in [_task_title, _task_time, _task_instruction, _task_progress]:
+		label.add_theme_constant_override("outline_size", 4 if _mobile else 0)
+	for label in [_task_title, _task_time]:
+		label.add_theme_font_override("font", Palette.body_font() if _mobile else Palette.heading_font())
+	_task_time.add_theme_color_override("font_color", Palette.PAPER if _mobile else Palette.INK)
+	_task_instruction.add_theme_color_override("font_color", Palette.PAPER if _mobile else Palette.INK_TEXT)
+	_task_progress.add_theme_color_override("font_color", Palette.MUTED if _mobile else Palette.INK_SOFT)
+	if not _mobile:
+		_place_danger()
 	if not _snapshot.is_empty():
 		_refresh_task()
 		_map.configure(_snapshot, _mobile, _expanded)
@@ -428,7 +467,7 @@ func _refresh_task() -> void:
 	elif state == &"failed": prefix = "任务超时"
 	elif state == &"intermission": prefix = "下一任务"
 	_task_title.text = "%s · %s" % [prefix, str(objective.get("title", "准备中"))]
-	_task_title.add_theme_color_override("font_color", Palette.DANGER if state == &"failed" else (Palette.FOLD if state == &"completed" else Palette.GOLD))
+	_task_title.add_theme_color_override("font_color", _task_tone(Palette.DANGER if state == &"failed" else (Palette.FOLD if state == &"completed" else Palette.GOLD)))
 	_task_time.text = "%d 秒" % ceili(maxf(0, float(objective.get("time_remaining", 0)))) if state == &"active" else "已完成" if state == &"completed" else "未达成" if state == &"failed" else "准备中"
 	_task_instruction.text = str(objective.get("instruction", "留意下一道任务指引。"))
 	if _mobile and state == &"active":
@@ -468,7 +507,7 @@ func _refresh_task() -> void:
 		var boss := feedback_source == &"boss"
 		_task_title.text = "任务完成 · %s" % str(_objective_feedback.get("title", objective.get("title", ""))) if mission else "击破升级 · Lv.%d" % maxi(1, int(_objective_feedback.get("level", 1)))
 		if boss: _task_title.text = "首领已击破 · 领取战利品"
-		_task_title.add_theme_color_override("font_color", Palette.FOLD if mission else Palette.GOLD)
+		_task_title.add_theme_color_override("font_color", _task_tone(Palette.FOLD if mission else Palette.GOLD))
 		_task_time.text = "待领奖" if mission or boss else "待强化"
 		_task_instruction.text = "任务补给即将展开" if mission else "成长奖励即将展开"
 		if boss: _task_instruction.text = "首领战利品即将展开"
@@ -518,6 +557,35 @@ func _refresh_task() -> void:
 		_danger.text = alert + ("\n" + " · ".join(secondary) if not secondary.is_empty() else "")
 		_danger.visible = true
 		_danger.add_theme_color_override("font_color", Palette.DANGER)
+	if not _mobile:
+		_place_danger()
+
+## Mission text sits on paper on desktop: ink replaces gold, darker shades for
+## completed and failed states. The phone keeps its dark card and bright tones.
+func _task_tone(color: Color) -> Color:
+	if _mobile:
+		return color
+	if color == Palette.GOLD:
+		return Palette.INK
+	if color == Palette.FOLD:
+		return Palette.FOLD_ON_PAPER
+	return color.darkened(0.42)
+
+
+## Desktop warnings: one pill centred under the boss rail, sized to its text.
+func _place_danger() -> void:
+	if _danger == null or _mobile:
+		return
+	var font_color := _danger.get_theme_color("font_color")
+	_danger_pill.border_color = Color(font_color, 0.85)
+	var text_size := _danger.get_minimum_size()
+	var pill := Vector2(minf(900.0, text_size.x), text_size.y)
+	var top := 40.0
+	if _bottom_reserved.has_area() and _bottom_reserved.position.y < 400.0:
+		top = _bottom_reserved.end.y + 12.0
+	_danger.size = pill
+	_danger.position = Vector2((get_viewport_rect().size.x - pill.x) * 0.5, top)
+
 
 func _refresh_indicator() -> void:
 	_indicator_kind = &""
@@ -541,7 +609,7 @@ func _refresh_indicator() -> void:
 		var camera_rect: Rect2 = _snapshot.get("camera_rect", Rect2())
 		if camera_rect.has_point(target): return
 		_indicator_kind = &"objective"
-		_indicator_color = Palette.GOLD
+		_indicator_color = Palette.PAPER
 	else: return
 	var delta := target - player
 	if delta.length_squared() <= 1:
@@ -556,6 +624,14 @@ func _refresh_indicator() -> void:
 	# guidance remains above that rail, without changing its world direction.
 	if _mobile and _bottom_reserved.has_area():
 		_indicator_point.y = minf(_indicator_point.y, _bottom_reserved.position.y - 90)
+	# Desktop: the map and mission slip own the top-right column. An arrow that
+	# would sit on them (or put its label there) drops below the column instead.
+	if not _mobile:
+		var column := Rect2(DESKTOP_MAP_RECT.position - Vector2(20, 30), Vector2(get_viewport_rect().size.x, DESKTOP_TASK_RECT.end.y + 30.0))
+		var label_rect := Rect2(_indicator_point + Vector2(-160, 34), Vector2(320, 44))
+		var arrow_rect := Rect2(_indicator_point - Vector2(34, 34), Vector2(68, 68))
+		if column.intersects(label_rect) or column.intersects(arrow_rect):
+			_indicator_point.y = maxf(_indicator_point.y, column.end.y + 34.0)
 	# The adapter may provide the first safe-path waypoint around a wall, rather
 	# than the final refuge. Describe that direction without promising immunity.
 	var target_title := "护送纸舟" if StringName(objective.get("kind", &"")) == &"escort" else "任务目标"

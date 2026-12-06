@@ -75,7 +75,7 @@ func configure(choice: Dictionary, index: int) -> void:
 	title_label.text = str(choice.get("title", "无名折痕"))
 	description_label.text = str(choice.get("description", ""))
 	rarity_label.text = str(choice.get("display_rarity", "折痕"))
-	rarity_label.add_theme_color_override("font_color", _accent.lightened(0.14))
+	rarity_label.add_theme_color_override("font_color", _ink_accent())
 	level_label.text = str(choice.get("display_level", "刻印  %d / %d" % [int(choice.get("next_level", 1)), int(choice.get("maximum_level", 1))]))
 	var weapon := StringName(choice.get("choice_kind", &"upgrade")) == &"weapon"
 	_weapon_choice = weapon
@@ -125,7 +125,7 @@ func set_selection_available(available: bool) -> void:
 	if _locked or _confirming:
 		return
 	disabled = not available
-	_action_label.text = _choice_action if available else "请先查看…"
+	_action_label.text = _choice_action if available else "· · ·"
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if available else Control.CURSOR_ARROW
 
 
@@ -185,51 +185,70 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, lift))
 	var w := size.x
 	var h := size.y
-	var cut := 24.0
+	var cut := 26.0
 	var shape := PackedVector2Array([Vector2.ZERO, Vector2(w - cut, 0), Vector2(w, cut), Vector2(w, h), Vector2(0, h)])
 	var shadow := shape.duplicate()
 	for index in shadow.size():
-		shadow[index] += Vector2(0, 10.0 + _attention * 8.0)
+		shadow[index] += Vector2(0, 10.0 + _attention * 10.0)
 	draw_colored_polygon(shadow, Color(Palette.INK, 0.65 * opacity))
-	var base := Palette.SURFACE.lerp(Palette.SURFACE_SOFT, _attention * 0.65)
-	draw_colored_polygon(shape, Color(base, opacity * 0.98))
-	# The folded cover is the identifying surface; the lower ink sheet stays
-	# quiet for the actual effect. A cut seam carries the same paper material
-	# as the game's moth, rather than adding another decorative border.
-	var cover_y := 237.0 if _touch_layout else 205.0
-	draw_colored_polygon(PackedVector2Array([Vector2(12, 12), Vector2(w - cut - 8, 12), Vector2(w - 12, cut + 8), Vector2(w - 12, cover_y), Vector2(w * 0.45, cover_y + 14), Vector2(12, cover_y - 18)]), Color(_accent.lerp(Palette.PAPER, 0.16), 0.13 * opacity))
-	draw_colored_polygon(PackedVector2Array([Vector2(12, 12), Vector2(w * 0.45, cover_y + 14), Vector2(12, cover_y - 18)]), Color(Palette.PAPER, 0.035 * opacity))
-	# A thin paper edge and a turned corner give the card an actual material.
-	draw_polyline(PackedVector2Array([Vector2(0, h), Vector2.ZERO, Vector2(w - cut, 0), Vector2(w, cut), Vector2(w, h), Vector2(0, h)]), Color(_accent, (0.30 + _attention * 0.48) * opacity), 1.3, true)
-	draw_colored_polygon(PackedVector2Array([Vector2(w - cut, 0), Vector2(w - cut, cut), Vector2(w, cut)]), Color(_accent, (0.16 + _attention * 0.12) * opacity))
+	# Paper is the card's material: light sheet, ink text, a folded corner.
+	var sheet := Palette.PAPER.lerp(Color("f1efe3"), _attention)
+	draw_colored_polygon(shape, Color(sheet, opacity))
+	_draw_paper_grain(w, h, opacity)
+	var fold_color := Palette.PAPER_FOLD.lerp(Palette.GOLD, _attention)
+	draw_colored_polygon(PackedVector2Array([Vector2(w - cut, 0), Vector2(w - cut, cut), Vector2(w, cut)]), Color(fold_color, opacity))
+	if _attention > 0.001:
+		var inset := 1.5 + _attention * 1.5
+		var ring := PackedVector2Array([Vector2(inset, h - inset), Vector2(inset, inset), Vector2(w - cut - inset * 0.4, inset), Vector2(w - inset, cut + inset * 0.4), Vector2(w - inset, h - inset), Vector2(inset, h - inset)])
+		draw_polyline(ring, Color(Palette.GOLD, _attention * opacity), inset * 2.0, true)
 	var compact_emblem := not _touch_layout
 	var divider_y := 218.0 if compact_emblem else 260.0
-	draw_line(Vector2(30, divider_y), Vector2(w - 30, divider_y), Color(_accent, 0.20 * opacity), 1.0, true)
-	draw_line(Vector2(30, h - 78), Vector2(w - 30, h - 78), Color(Palette.MUTED, 0.16 * opacity), 1.0, true)
-	_draw_paper_grain(w, h, opacity)
+	draw_line(Vector2(30, h - 78), Vector2(w - 30, h - 78), Color(Palette.INK, 0.16 * opacity), 1.0, true)
+	_draw_rarity_tag(opacity)
 	var emblem_scale := 0.75 if compact_emblem else 1.0
 	var emblem_center := Vector2(w * 0.5, (122.0 if compact_emblem else 154.0) + sin(_clock * 1.1) * 3.0)
+	# The emblem keeps its folded-light colours on an ink disc cut into the paper.
+	draw_circle(emblem_center, 86.0 * emblem_scale + 8.0, Color(Palette.SURFACE, opacity))
+	draw_arc(emblem_center, 86.0 * emblem_scale + 8.0, -PI, PI, 64, Color(_accent, (0.30 + _attention * 0.5) * opacity), 2.0, true)
 	if _active_choice:
 		SkillArt.draw_icon(self, _content_id, emblem_center, 77.0 * emblem_scale, _accent, opacity)
 	else:
-		_draw_symbol(emblem_center, emblem_scale * (1.0 + _attention * 0.045 + sin(_confirm * PI) * 0.055), opacity)
+		_draw_symbol(emblem_center, emblem_scale * 0.82 * (1.0 + _attention * 0.045 + sin(_confirm * PI) * 0.055), opacity)
 	if _attention > 0.001:
 		var flow := fposmod(_clock * 0.28, 1.0)
-		var start := Vector2(30 + flow * (w - 100), divider_y)
-		draw_line(start, start + Vector2(42, 0), Color(_accent, _attention * 0.78 * opacity), 2.0, true)
+		var start := Vector2(30 + flow * (w - 100), divider_y + 4.0)
+		draw_line(start, start + Vector2(42, 0), Color(Palette.GOLD, _attention * 0.9 * opacity), 2.0, true)
 	if _confirm > 0.0:
 		var flare := sin(_confirm * PI)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.PAPER, flare * 0.08 * opacity))
+		draw_colored_polygon(shape, Color(Palette.GOLD, flare * 0.14 * opacity))
 		if not _reduced_motion:
-			draw_arc(emblem_center, 83.0 + _confirm * 28.0, -PI, PI, 72, Color(Palette.PAPER, (1.0 - _confirm) * opacity), 2.0, true)
+			draw_arc(emblem_center, 83.0 + _confirm * 28.0, -PI, PI, 72, Color(Palette.GOLD, (1.0 - _confirm) * opacity), 2.0, true)
 	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_rarity_tag(opacity: float) -> void:
+	if rarity_label == null or rarity_label.text.is_empty():
+		return
+	var font := rarity_label.get_theme_font("font")
+	var font_size := rarity_label.get_theme_font_size("font_size")
+	var text_width := font.get_string_size(rarity_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var tag_width := minf(text_width + 24.0, size.x - 64.0)
+	var tag := Rect2(rarity_label.position + Vector2(-12, 1), Vector2(tag_width, rarity_label.size.y))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(_accent, 0.30 * opacity)
+	style.set_corner_radius_all(int(tag.size.y * 0.5))
+	draw_style_box(style, tag)
+
+
+func _ink_accent() -> Color:
+	return _accent.darkened(0.55)
 
 
 func _draw_paper_grain(w: float, h: float, opacity: float) -> void:
 	for index in 17:
 		var x := 20.0 + fposmod(float(index * 83 + _slot * 23), w - 45.0)
 		var y := 24.0 + fposmod(float(index * 137), h - 50.0)
-		draw_line(Vector2(x, y), Vector2(x + 4.0, y - 1.0), Color(Palette.PAPER, 0.045 * opacity), 1.0)
+		draw_line(Vector2(x, y), Vector2(x + 4.0, y - 1.0), Color(Palette.INK, 0.06 * opacity), 1.0)
 
 
 func _draw_emblem_field(center: Vector2, opacity: float, scale_factor: float = 1.0) -> void:
@@ -328,14 +347,15 @@ func _build_content() -> void:
 	_content = Control.new()
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_content)
-	rarity_label = _label(18, _accent)
+	rarity_label = _label(18, _ink_accent())
 	rarity_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	title_label = _label(31, Palette.PAPER)
+	title_label = _label(31, Palette.INK)
+	title_label.add_theme_font_override("font", Palette.heading_font())
 	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	description_label = _label(21, Color(Palette.PAPER, 0.85))
+	description_label = _label(21, Palette.INK_TEXT)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	level_label = _label(17, Palette.MUTED)
-	_action_label = _label(18, Palette.PAPER)
+	level_label = _label(17, Palette.INK_SOFT)
+	_action_label = _label(18, Palette.FOLD_ON_PAPER)
 	_action_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_update_content_layout()
 
@@ -356,7 +376,7 @@ func _update_content_layout() -> void:
 	_content.size = size
 	_content.modulate.a = _reveal * _dim
 	var width := maxf(1.0, size.x - 64)
-	rarity_label.position = Vector2(32, 25)
+	rarity_label.position = Vector2(40, 25)
 	rarity_label.size = Vector2(width, 28)
 	title_label.position = Vector2(32, 281)
 	title_label.size = Vector2(width, 45)

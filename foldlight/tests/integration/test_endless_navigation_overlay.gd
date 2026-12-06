@@ -113,7 +113,7 @@ func _run() -> void:
 	check(not nav.get_navigation_snapshot().expanded, "a canceled finger cannot open the map")
 	nav.set_touch_layout(false)
 	await _settle()
-	check(nav.get_navigation_snapshot().map_rect == Rect2(1510, 150, 366, 245), "desktop geometry is restored exactly after the mobile layout")
+	check(nav.get_navigation_snapshot().map_rect == nav.DESKTOP_MAP_RECT, "desktop geometry is restored exactly after the mobile layout")
 	nav.update_snapshot({"bounds": Rect2()})
 	check(not nav.visible, "missing world geometry hides the map instead of dividing by zero")
 	layer.queue_free()
