@@ -6,13 +6,17 @@
 
 用 Godot 4.6 开发，支持 Windows、Android 和网页版，三端可以好友联机。当前版本 **3.19.1**。
 
-![无尽挑战后期：镜渊复影、潮汐织母与蚀日双铃同场，六把武器满阶](screenshots/v3191_endless_bosses.png)
+**[▶ 在线试玩](https://9191aaa.github.io/FOLDLIGHT/)**（电脑浏览器，键盘或手柄）　·　**[下载 Windows 版](https://github.com/9191aaa/FOLDLIGHT/releases/latest)**
+
+![实机录像：按住折翼收纳弹幕，松开把它们返还出去](screenshots/v3191_gameplay.webp)
 
 ## 核心玩法
 
 - **收纳与返光**：按住折翼收纳可反射的敌弹（上限 96 发），松开后把它们变成自己的攻击打回去。黑芯金边弹不能收纳，只能躲开。
 - **六武器阵列**：折灯、环针灯、回潮鸥、潮钟、棱光扇、日裁线。本局拿到的武器全部保留、各自开火；重复选择升阶到 Lv.5，Lv.3 和 Lv.5 解锁专属变化。累计返出 8 发收纳弹，触发 3 秒阵列共鸣。
 - **双线成长**：击杀攒经验，升级三选一；完成任务另得强化，并恢复 1 格生命。主动技能可以收藏多件，一次装备一件。
+
+![无尽挑战后期：镜渊复影、潮汐织母与蚀日双铃同场，六把武器满阶](screenshots/v3191_endless_bosses.png)
 
 ## 无尽挑战：超大地图生存
 
@@ -38,6 +42,8 @@
 ![迷航：纸海航图与航路手记](screenshots/v3191_route_chart.png)
 
 ## 下载与试玩
+
+**在线试玩**：直接打开 <https://9191aaa.github.io/FOLDLIGHT/>，用电脑浏览器和键盘或手柄游玩，首次加载约 50 MB。手机触控和网页好友房间暂不支持。
 
 到 [最新 Release](https://github.com/9191aaa/FOLDLIGHT/releases/latest) 下载 3.19.1：
 
@@ -70,7 +76,7 @@ godot --headless --path ./foldlight --export-release "Windows Desktop"
 ```
 
 - **Windows**：输出 `foldlight/build/FOLDLIGHT_Refactor_Windows/FOLDLIGHT.exe`，使用独立的 `FOLDLIGHT Refactor Preview` 存档目录。需要对应版本的导出模板；构建产物不提交到 Git。
-- **网页**：`Web` 单线程导出预设，输出 `foldlight/build/FOLDLIGHT_Web/index.html`，包含完整游戏、中文字体和音频兼容。见 [Web 导出](foldlight/docs/WEB_EXPORT.md)。
+- **网页**：`Web` 单线程导出预设，输出 `foldlight/build/FOLDLIGHT_Web/index.html`，包含完整游戏、中文字体和音频兼容。见 [Web 导出](foldlight/docs/WEB_EXPORT.md)。在线试玩站点由 `gh-pages` 分支提供，更新时用新导出的 `FOLDLIGHT_Web` 目录内容整体替换该分支（保留 `.nojekyll`）。
 - **Android**：通过 `foldlight/tools/export_android.ps1` 签名导出，最低 Android 7，包含 ARMv7、ARM64 与 x86_64。签名密钥保留在本机忽略目录。见 [Android 构建](foldlight/docs/ANDROID_BUILD.md)。
 - **好友联机**：跨端玩家须连接同一房间后台。见 [原生与跨平台竞赛](foldlight/docs/NATIVE_RACE.md) 与 [网页竞赛](foldlight/docs/WEB_RACE.md)。
 
