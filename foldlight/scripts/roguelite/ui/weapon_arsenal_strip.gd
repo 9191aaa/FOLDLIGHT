@@ -2,6 +2,7 @@ extends Control
 ## One inventory view for both modes. Mobile keeps the same symbols and levels,
 ## while the pause sheet carries the full names and combat roles.
 const Palette = preload("res://scripts/ui/foldlight_theme.gd")
+const ContentIcons = preload("res://scripts/ui/content_icons.gd")
 
 var _inventory: Array[Dictionary] = []
 var _resonance: Dictionary = {}
@@ -97,7 +98,7 @@ func _draw_desktop(accent: Color, active: bool, charge: int, required: int, rema
 		framed.border_color = Color(color, 0.85 if level >= maximum else 0.38)
 		framed.set_border_width_all(2 if level >= maximum else 1)
 		draw_style_box(framed, rect)
-		_draw_symbol(StringName(entry.get("id", &"")), rect.get_center(), 15.0, color)
+		_draw_weapon(StringName(entry.get("id", &"")), rect.get_center(), 44.0, 15.0, color)
 		var pip_pitch := 9.0
 		var pips_x := rect.get_center().x - pip_pitch * float(maximum - 1) * 0.5
 		for pip in maximum:
@@ -118,7 +119,7 @@ func _draw_mobile(accent: Color, active: bool, charge: int, required: int, remai
 		var entry := _inventory[index]
 		var color := Palette.comfort_accent(Color(entry.get("accent", Palette.FOLD)))
 		var center := Vector2(column * index + 18, 23)
-		_draw_symbol(StringName(entry.get("id", &"")), center, 16.0, color)
+		_draw_weapon(StringName(entry.get("id", &"")), center, 36.0, 16.0, color)
 		draw_string(_font, center + Vector2(24, 11), "L%d" % int(entry.get("level", 1)), HORIZONTAL_ALIGNMENT_LEFT, column - 43, 32, Palette.PAPER)
 	var start := size.x - meter_width
 	var text := "共鸣 %.1fs" % remaining if active else "返光 %d/%d" % [charge, required]
@@ -130,6 +131,14 @@ func _draw_meter(rect: Rect2, ratio: float, accent: Color) -> void:
 	draw_rect(rect, Color(Palette.INK, 0.82))
 	if ratio > 0.0:
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x * ratio, rect.size.y)), accent)
+
+
+func _draw_weapon(id: StringName, center: Vector2, icon_side: float, radius: float, color: Color) -> void:
+	var icon := ContentIcons.weapon_small(id)
+	if icon == null:
+		_draw_symbol(id, center, radius, color)
+		return
+	draw_texture_rect(icon, Rect2(center - Vector2(icon_side, icon_side) * 0.5, Vector2(icon_side, icon_side)), false)
 
 
 func _draw_symbol(id: StringName, center: Vector2, radius: float, color: Color) -> void:

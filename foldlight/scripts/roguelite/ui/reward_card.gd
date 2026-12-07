@@ -9,10 +9,9 @@ const Palette = preload("res://scripts/ui/foldlight_theme.gd")
 const CONFIRM_SECONDS: float = 0.20
 const SkillArt = preload("res://scripts/roguelite/ui/active_skill_art.gd")
 const PaperArt = preload("res://scripts/visuals/paper_art.gd")
-## One folded-paper icon per upgrade (see assets/icons/upgrades/README.md).
-## Weapons and anything without an icon keep the faceted fallback symbols.
-const UPGRADE_ICON_PATH := "res://assets/icons/upgrades/%s.png"
-static var _upgrade_icons: Dictionary = {}
+## Folded-paper icons for upgrades and weapons; anything without one keeps
+## the faceted fallback symbols.
+const ContentIcons = preload("res://scripts/ui/content_icons.gd")
 
 var title_label: Label
 var description_label: Label
@@ -86,7 +85,10 @@ func configure(choice: Dictionary, index: int) -> void:
 	var weapon := StringName(choice.get("choice_kind", &"upgrade")) == &"weapon"
 	_weapon_choice = weapon
 	_active_choice = StringName(choice.get("choice_kind", &"upgrade")) == &"active"
-	_icon = upgrade_icon(_content_id) if StringName(choice.get("choice_kind", &"upgrade")) == &"upgrade" else null
+	match StringName(choice.get("choice_kind", &"upgrade")):
+		&"upgrade": _icon = ContentIcons.upgrade(_content_id)
+		&"weapon": _icon = ContentIcons.weapon(_content_id)
+		_: _icon = null
 	set_meta("choice_kind", StringName(choice.get("choice_kind", &"upgrade")))
 	var upgrading := int(choice.get("next_level", 1)) > 1
 	_choice_action = ("强化武器  →" if upgrading else "加入同行  →") if weapon else "刻下折痕  →"
@@ -309,13 +311,6 @@ func _draw_symbol(center: Vector2, scale_factor: float, opacity: float) -> void:
 			_facet(center, scale_factor, [Vector2(0, -82), Vector2(62, -2), Vector2(0, 78)], light, opacity)
 			_facet(center, scale_factor, [Vector2(0, -82), Vector2(-25, -5), Vector2(0, 30), Vector2(25, -5)], middle, opacity)
 			_facet(center, scale_factor, [Vector2(-62, -2), Vector2(0, 30), Vector2(0, 78)], _accent, opacity)
-
-
-static func upgrade_icon(content_id: StringName) -> Texture2D:
-	if not _upgrade_icons.has(content_id):
-		var path := UPGRADE_ICON_PATH % content_id
-		_upgrade_icons[content_id] = load(path) as Texture2D if ResourceLoader.exists(path) else null
-	return _upgrade_icons[content_id]
 
 
 func _facet(center: Vector2, scale_factor: float, points: Array[Vector2], color: Color, opacity: float) -> void:
