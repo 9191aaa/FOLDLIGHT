@@ -9,6 +9,10 @@ const Palette = preload("res://scripts/ui/foldlight_theme.gd")
 const CONFIRM_SECONDS: float = 0.20
 const SkillArt = preload("res://scripts/roguelite/ui/active_skill_art.gd")
 const PaperArt = preload("res://scripts/visuals/paper_art.gd")
+## One folded-paper icon per upgrade (see assets/icons/upgrades/README.md).
+## Weapons and anything without an icon keep the faceted fallback symbols.
+const UPGRADE_ICON_PATH := "res://assets/icons/upgrades/%s.png"
+static var _upgrade_icons: Dictionary = {}
 
 var title_label: Label
 var description_label: Label
@@ -18,6 +22,7 @@ var _action_label: Label
 var _content: Control
 var _accent: Color = Palette.FOLD
 var _symbol: StringName = &"prism"
+var _icon: Texture2D
 var _content_id: StringName = &""
 var _slot: int = 0
 var _clock: float = 0.0
@@ -81,6 +86,7 @@ func configure(choice: Dictionary, index: int) -> void:
 	var weapon := StringName(choice.get("choice_kind", &"upgrade")) == &"weapon"
 	_weapon_choice = weapon
 	_active_choice = StringName(choice.get("choice_kind", &"upgrade")) == &"active"
+	_icon = upgrade_icon(_content_id) if StringName(choice.get("choice_kind", &"upgrade")) == &"upgrade" else null
 	set_meta("choice_kind", StringName(choice.get("choice_kind", &"upgrade")))
 	var upgrading := int(choice.get("next_level", 1)) > 1
 	_choice_action = ("强化武器  →" if upgrading else "加入同行  →") if weapon else "刻下折痕  →"
@@ -170,7 +176,8 @@ func cancel_motion() -> void:
 
 func get_presentation_snapshot() -> Dictionary:
 	return {"content_id": _content_id, "symbol": _symbol, "reveal": _reveal,
-		"attention": _attention, "confirming": _confirming, "locked": _locked}
+		"attention": _attention, "confirming": _confirming, "locked": _locked,
+		"icon": _icon != null}
 
 
 func _process(delta: float) -> void:
@@ -213,6 +220,9 @@ func _draw() -> void:
 	draw_arc(emblem_center, 86.0 * emblem_scale + 8.0, -PI, PI, 64, Color(_accent, (0.30 + _attention * 0.5) * opacity), 2.0, true)
 	if _active_choice:
 		SkillArt.draw_icon(self, _content_id, emblem_center, 77.0 * emblem_scale, _accent, opacity)
+	elif _icon != null:
+		var side := 2.0 * 86.0 * emblem_scale * 0.92 * (1.0 + _attention * 0.045 + sin(_confirm * PI) * 0.055)
+		draw_texture_rect(_icon, Rect2(emblem_center - Vector2(side, side) * 0.5, Vector2(side, side)), false, Color(1, 1, 1, opacity))
 	else:
 		_draw_symbol(emblem_center, emblem_scale * 0.82 * (1.0 + _attention * 0.045 + sin(_confirm * PI) * 0.055), opacity)
 	if _attention > 0.001:
@@ -299,6 +309,13 @@ func _draw_symbol(center: Vector2, scale_factor: float, opacity: float) -> void:
 			_facet(center, scale_factor, [Vector2(0, -82), Vector2(62, -2), Vector2(0, 78)], light, opacity)
 			_facet(center, scale_factor, [Vector2(0, -82), Vector2(-25, -5), Vector2(0, 30), Vector2(25, -5)], middle, opacity)
 			_facet(center, scale_factor, [Vector2(-62, -2), Vector2(0, 30), Vector2(0, 78)], _accent, opacity)
+
+
+static func upgrade_icon(content_id: StringName) -> Texture2D:
+	if not _upgrade_icons.has(content_id):
+		var path := UPGRADE_ICON_PATH % content_id
+		_upgrade_icons[content_id] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _upgrade_icons[content_id]
 
 
 func _facet(center: Vector2, scale_factor: float, points: Array[Vector2], color: Color, opacity: float) -> void:
