@@ -1,9 +1,21 @@
 extends RefCounted
-## The same six folded silhouettes identify skills on cards, the collection,
-## and the single combat action. No timers, textures, or gameplay state.
+## The same six folded-paper icons identify skills on cards, the collection,
+## the combat action tile, badges and touch controls. No timers or gameplay
+## state. The vector silhouettes below remain as the fallback for an id
+## without an icon file.
 const Palette = preload("res://scripts/ui/foldlight_theme.gd")
+const ContentIcons = preload("res://scripts/ui/content_icons.gd")
+## The vector art spans one radius each way; the icons carry a 6% margin.
+const ICON_SIDE_PER_RADIUS: float = 2.05
+## Wider than this the 256 px icon is drawn, otherwise the 64 px copy.
+const LARGE_ICON_SIDE: float = 72.0
 
 static func draw_icon(canvas: CanvasItem, id: StringName, center: Vector2, radius: float, accent: Color, opacity: float = 1.0) -> void:
+	var icon_side := radius * ICON_SIDE_PER_RADIUS
+	var icon := ContentIcons.active_skill(id) if icon_side > LARGE_ICON_SIDE else ContentIcons.active_skill_small(id)
+	if icon != null:
+		canvas.draw_texture_rect(icon, Rect2(center - Vector2(icon_side, icon_side) * 0.5, Vector2(icon_side, icon_side)), false, Color(1, 1, 1, opacity))
+		return
 	var paper := Palette.PAPER.lerp(accent, 0.12)
 	var shadow := accent.darkened(0.48)
 	match id:

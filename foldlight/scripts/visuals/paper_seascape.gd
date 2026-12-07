@@ -18,6 +18,8 @@ static func draw_region(canvas: CanvasItem, bounds: Rect2, style: StringName, se
 		mesh = _remember_mesh(key, batch.build_mesh())
 	canvas.draw_set_transform(Vector2.ZERO)
 	_draw_retained(canvas, mesh)
+	# Crumpled-paper grain over the whole floor; districts and marks draw above it.
+	Art.draw_grain(canvas, PackedVector2Array([bounds.position, Vector2(bounds.end.x, bounds.position.y), bounds.end, Vector2(bounds.position.x, bounds.end.y)]), Art.SEA_GRAIN, Art.SEA_GRAIN_TILE)
 
 static func draw_landmark(canvas: CanvasItem, center: Vector2, size: Vector2, style: StringName, seed: int = 0) -> void:
 	var key := "landmark:%s:%s:%s:%d" % [center, size, style, seed]
