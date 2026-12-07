@@ -1,6 +1,6 @@
 # Upgrade icons
 
-One icon per upgrade (折痕), named by `content_id`, shown in the emblem disc of the three-choice reward card (looked up through `scripts/ui/content_icons.gd`). Weapons have their own set in [../weapons](../weapons/README.md); active skills keep their existing art. An upgrade without a file here falls back to the faceted vector symbols.
+One icon per upgrade (折痕), named by `content_id`, shown in the emblem disc of the three-choice reward card (looked up through `scripts/ui/content_icons.gd`). Weapons and active skills have their own sets in [../weapons](../weapons/README.md) and [../active_skills](../active_skills/README.md). An upgrade without a file here falls back to the faceted vector symbols.
 
 The icons were generated with OpenAI's `gpt-image-2.6-sunburst` model through the GPT Image Playground desktop app (December 2026): one 2048×2048 transparent PNG per upgrade family, laid out as a 3×3 sheet, then cut with `tools/art/slice_icon_sheet.py` (shapes grouped by the cell holding their centre, trimmed to alpha, 6% margin, 256×256). They are drawn untinted; the card's accent ring and rarity tag carry the colour coding.
 
