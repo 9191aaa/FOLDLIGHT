@@ -2,6 +2,10 @@ class_name FoldlightRogueVisualCanvas
 extends Control
 
 const PaperArt = preload("res://scripts/visuals/paper_art.gd")
+## Title key art (see assets/textures/README.md): the moth sits in the right
+## third so the menu column on the left reads over calm, dark sea.
+const TITLE_ART: Texture2D = preload("res://assets/textures/title_key_art.webp")
+const TITLE_OVERSCAN: float = 1.025
 
 var screen_kind: StringName = &"title"
 var accent: Color = FoldlightRogueUITheme.FOLD
@@ -42,7 +46,9 @@ func clear_damage_flash() -> void:
 
 func _draw() -> void:
 	var viewport_size := size
-	if screen_kind in [&"title", &"result", &"prologue_result"]:
+	if screen_kind == &"title":
+		_draw_title_art(viewport_size)
+	elif screen_kind in [&"result", &"prologue_result"]:
 		_draw_full_bleed(viewport_size)
 	elif screen_kind in [&"reward", &"route", &"pause", &"mechanic_intro"]:
 		draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(PaperArt.INK, 0.94), true)
@@ -86,6 +92,25 @@ func _draw_full_bleed(viewport_size: Vector2) -> void:
 		var length := (7.0 + float(index % 3) * 4.0) * unit
 		var shard := _diamond(p, -0.48 + float(index) * 0.32, length, length * 0.23)
 		draw_colored_polygon(shard, Color(PaperArt.PAPER, 0.16 + float(index % 2) * 0.14))
+	_draw_reading_scrim(viewport_size, 0.70)
+	_draw_edge_folds(viewport_size, 0.13)
+
+
+func _draw_title_art(viewport_size: Vector2) -> void:
+	draw_rect(Rect2(Vector2.ZERO, viewport_size), PaperArt.INK, true)
+	# Cover-fit with a little overscan; the slow drift never shows an edge.
+	var art_size := TITLE_ART.get_size()
+	var cover := maxf(viewport_size.x / art_size.x, viewport_size.y / art_size.y) * TITLE_OVERSCAN
+	var drawn := art_size * cover
+	var slack := (drawn - viewport_size) * 0.5
+	var drift := Vector2(sin(_time * 0.05), sin(_time * 0.037 + 1.3)) * slack
+	draw_texture_rect(TITLE_ART, Rect2(-slack + drift, drawn), false)
+	# The art is already dark on the left, so the reading floor can be lighter.
+	_draw_reading_scrim(viewport_size, 0.46)
+	_draw_edge_folds(viewport_size, 0.13)
+
+
+func _draw_reading_scrim(viewport_size: Vector2, alpha: float) -> void:
 	# Flat ink over the left gives every title/menu state a stable contrast floor.
 	var fade_start := viewport_size.x * 0.39
 	var fade_end := viewport_size.x * 0.516
@@ -93,11 +118,10 @@ func _draw_full_bleed(viewport_size: Vector2) -> void:
 		Vector2(fade_start, 0), Vector2(fade_end, 0),
 		Vector2(fade_end, viewport_size.y), Vector2(fade_start, viewport_size.y),
 	]), PackedColorArray([
-		Color(PaperArt.INK, 0.70), Color(PaperArt.INK, 0.0),
-		Color(PaperArt.INK, 0.0), Color(PaperArt.INK, 0.70),
+		Color(PaperArt.INK, alpha), Color(PaperArt.INK, 0.0),
+		Color(PaperArt.INK, 0.0), Color(PaperArt.INK, alpha),
 	]))
-	draw_rect(Rect2(Vector2.ZERO, Vector2(viewport_size.x * 0.39, viewport_size.y)), Color(PaperArt.INK, 0.70), true)
-	_draw_edge_folds(viewport_size, 0.13)
+	draw_rect(Rect2(Vector2.ZERO, Vector2(viewport_size.x * 0.39, viewport_size.y)), Color(PaperArt.INK, alpha), true)
 
 
 func _draw_chart_routes(viewport_size: Vector2, unit: float) -> void:

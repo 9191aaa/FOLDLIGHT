@@ -9,6 +9,37 @@ const PAPER := Palette.PAPER
 const FOLD := Palette.FOLD
 const GOLD := Palette.GOLD
 const DANGER := Palette.DANGER
+## Seamless paper grain (see assets/textures/README.md). Light grain is white and
+## dark grain is black, with alphas calibrated so the colour underneath keeps its
+## average: the overlay adds material without retinting any palette.
+const SEA_GRAIN: Texture2D = preload("res://assets/textures/paper_grain_sea.png")
+const CARD_GRAIN: Texture2D = preload("res://assets/textures/paper_grain_card.png")
+const SEA_GRAIN_TILE: float = 1024.0
+const CARD_GRAIN_TILE: float = 512.0
+
+
+## Lays a grain texture over `shape` in tiles of `tile` units anchored at `anchor`.
+## Tiles are clipped one by one instead of relying on texture repeat, which would
+## otherwise have to be switched on for the canvas item and inherited by its labels.
+static func draw_grain(canvas: CanvasItem, shape: PackedVector2Array, texture: Texture2D, tile: float, strength: float = 1.0, anchor: Vector2 = Vector2.ZERO) -> void:
+	if strength <= 0.001 or shape.size() < 3 or tile <= 0.0:
+		return
+	var bounds := Rect2(shape[0], Vector2.ZERO)
+	for point in shape:
+		bounds = bounds.expand(point)
+	var first := ((bounds.position - anchor) / tile).floor()
+	var last := ((bounds.end - anchor) / tile).ceil()
+	var modulate := Color(1, 1, 1, strength)
+	for ty in range(int(first.y), int(last.y)):
+		for tx in range(int(first.x), int(last.x)):
+			var origin := anchor + Vector2(tx, ty) * tile
+			var cell := PackedVector2Array([origin, origin + Vector2(tile, 0), origin + Vector2(tile, tile), origin + Vector2(0, tile)])
+			# A convex cell never yields holes, so every piece is filled.
+			for piece: PackedVector2Array in Geometry2D.intersect_polygons(shape, cell):
+				var uvs := PackedVector2Array()
+				for point in piece:
+					uvs.append((point - origin) / tile)
+				canvas.draw_colored_polygon(piece, modulate, uvs, texture)
 
 
 static func draw_moth(canvas: CanvasItem, origin: Vector2, scale_factor: float, wing: float = 1.0, flash: float = 0.0, detailed: bool = false) -> void:

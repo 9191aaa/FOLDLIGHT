@@ -8,6 +8,7 @@ signal selection_confirmed(upgrade_id: StringName)
 const Palette = preload("res://scripts/ui/foldlight_theme.gd")
 const CONFIRM_SECONDS: float = 0.20
 const SkillArt = preload("res://scripts/roguelite/ui/active_skill_art.gd")
+const PaperArt = preload("res://scripts/visuals/paper_art.gd")
 
 var title_label: Label
 var description_label: Label
@@ -194,7 +195,7 @@ func _draw() -> void:
 	# Paper is the card's material: light sheet, ink text, a folded corner.
 	var sheet := Palette.PAPER.lerp(Color("f1efe3"), _attention)
 	draw_colored_polygon(shape, Color(sheet, opacity))
-	_draw_paper_grain(w, h, opacity)
+	_draw_paper_grain(shape, opacity)
 	var fold_color := Palette.PAPER_FOLD.lerp(Palette.GOLD, _attention)
 	draw_colored_polygon(PackedVector2Array([Vector2(w - cut, 0), Vector2(w - cut, cut), Vector2(w, cut)]), Color(fold_color, opacity))
 	if _attention > 0.001:
@@ -244,11 +245,10 @@ func _ink_accent() -> Color:
 	return _accent.darkened(0.55)
 
 
-func _draw_paper_grain(w: float, h: float, opacity: float) -> void:
-	for index in 17:
-		var x := 20.0 + fposmod(float(index * 83 + _slot * 23), w - 45.0)
-		var y := 24.0 + fposmod(float(index * 137), h - 50.0)
-		draw_line(Vector2(x, y), Vector2(x + 4.0, y - 1.0), Color(Palette.INK, 0.06 * opacity), 1.0)
+func _draw_paper_grain(shape: PackedVector2Array, opacity: float) -> void:
+	# Each slot reads a different patch of the same sheet, so the cards never match.
+	var anchor := Vector2(-173.0, -97.0) * float(_slot + 1)
+	PaperArt.draw_grain(self, shape, PaperArt.CARD_GRAIN, PaperArt.CARD_GRAIN_TILE, opacity, anchor)
 
 
 func _draw_emblem_field(center: Vector2, opacity: float, scale_factor: float = 1.0) -> void:
